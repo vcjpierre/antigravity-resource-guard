@@ -27,7 +27,22 @@ Plugin open source para **Google Antigravity** que se integra en el panel latera
 - **Node.js**: solo necesario si deseas modificar y recompilar la interfaz en `ui-src/`.
 - **Temperatura (opcional)**: en equipos de escritorio donde Windows no expone zonas térmicas ACPI en modo usuario, puedes ejecutar [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (con su servidor web local o proveedor WMI activo) para visualizar la temperatura exacta.
 
-## Instalación rápida
+## Instalación mediante prompt
+
+Si ya usas **Antigravity**, copia y pega este prompt en una nueva conversación para que el agente instale, verifique y deje listo el plugin automáticamente:
+
+```text
+Instala el plugin Resource Guard para Antigravity siguiendo estos pasos:
+1. Comprueba que `git` y `python` (3.10+) estén disponibles en el sistema.
+2. Clona el repositorio `https://github.com/<tu-usuario>/antigravity-resource-guard.git` en `$env:USERPROFILE\.gemini\config\plugins\resource-guard` (si la carpeta ya existe, haz `git pull` o pregúntame antes de sobrescribirla).
+3. Verifica que existan `plugin.json`, `mcp_config.json`, `hooks.json` y `dist/panel.html` (si faltara `dist/panel.html`, compílalo desde `ui-src` con `npm install` y `npm run build`).
+4. Ejecuta `python tests/test_resource_guard.py` dentro del directorio del plugin para comprobar que la telemetría, la cola de tareas y el hook `PreToolUse` funcionan correctamente.
+5. Verifica en el inventario de plugins (`GetAllPlugins`) que `resource-guard` aparezca habilitado (`disabled: false`), recarga el servidor MCP `resource-guard_monitor` si el servidor de lenguaje está activo y muéstrame el enlace `[Resource Guard](customization://resource-guard)` junto con las instrucciones para abrir **Monitor de recursos** desde el botón `+` del panel lateral derecho.
+```
+
+> Recuerda sustituir `<tu-usuario>` por el usuario u organización donde publiques el repositorio en GitHub.
+
+## Instalación manual
 
 Clona el repositorio directamente en el directorio global de plugins de Antigravity:
 
@@ -35,7 +50,7 @@ Clona el repositorio directamente en el directorio global de plugins de Antigrav
 git clone https://github.com/<tu-usuario>/antigravity-resource-guard.git "$env:USERPROFILE\.gemini\config\plugins\resource-guard"
 ```
 
-> Si `dist/panel.html` aún no está incluido en tu copia local, compílalo con `cd ui-src; npm install; npm run build`. Una vez incluido `dist/panel.html` en el repositorio, no requiere compilación previa para los usuarios finales.
+> El archivo compilado `dist/panel.html` ya viene incluido en el repositorio, por lo que no necesitas ejecutar `npm install` ni compilar nada para empezar a usarlo.
 
 Después de clonar:
 
