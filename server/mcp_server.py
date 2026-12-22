@@ -365,7 +365,10 @@ class ResourceGuardServer:
                         "tools": {"listChanged": False},
                         "resources": {"subscribe": False, "listChanged": False},
                     },
-                    "serverInfo": {"name": "resource-guard-monitor", "version": "1.0.0"},
+                    "serverInfo": {
+                        "name": "resource-guard-monitor",
+                        "version": self.update_checker.current_version,
+                    },
                 }
             elif method == "ping":
                 result = {}

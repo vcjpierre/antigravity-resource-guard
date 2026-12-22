@@ -6,6 +6,7 @@ import json
 import re
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,21 @@ def parse_semver(version: str) -> tuple[int, ...]:
     if not match:
         return (0, 0, 0)
     return tuple(int(g or 0) for g in match.groups())
+
+
+def validate_release_url(url: str) -> str:
+    """Allow only HTTPS URLs pointing to this repository on github.com."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if (
+            parsed.scheme == "https"
+            and (parsed.hostname or "").lower() == "github.com"
+            and parsed.path.startswith(f"/{REPO_SLUG}/")
+        ):
+            return url
+    except Exception:
+        pass
+    return RELEASES_PAGE_URL
 
 
 def read_plugin_version(plugin_root: Path) -> str:
@@ -99,7 +115,7 @@ class UpdateChecker:
             tag = str(data.get("tag_name") or "").strip()
             if tag:
                 latest_version = tag.lstrip("vV")
-                release_url = str(data.get("html_url") or RELEASES_PAGE_URL)
+                release_url = validate_release_url(str(data.get("html_url") or RELEASES_PAGE_URL))
                 update_available = parse_semver(latest_version) > parse_semver(self.current_version)
         except Exception as exc:
             error = f"No se pudo comprobar actualizaciones: {exc}"

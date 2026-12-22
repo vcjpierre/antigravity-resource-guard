@@ -73,9 +73,9 @@ def main() -> None:
     cmd = str(args.get("CommandLine") or "").strip()
 
     cmd_lower = cmd.lower()
-    if tool_name == "run_command" and (
-        "refreshmcpservers" in cmd_lower
-        or any(cmd_lower.startswith(p) for p in SAFE_READONLY_PREFIXES)
+    has_chaining = any(tok in cmd for tok in (";", "|", "&", "$(", "`", "\n", "\r", "#"))
+    if tool_name == "run_command" and not has_chaining and any(
+        cmd_lower.startswith(p) for p in SAFE_READONLY_PREFIXES
     ):
         _allow()
         return
@@ -105,12 +105,16 @@ def main() -> None:
                 "ts": time.time(),
             }
         )
+        tmp = blocked_path.with_name(f".{blocked_path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
         try:
-            tmp = blocked_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(existing[-20:], ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, blocked_path)
         except Exception:
-            pass
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
 
     _deny(
         f"Resource Guard detuvo '{tool_name}' porque el sistema no está en margen saludable ({summary}). "

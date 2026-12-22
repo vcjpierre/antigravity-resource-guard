@@ -79,7 +79,7 @@ interface TaskEntry {
   output_tail: string[];
 }
 
-const app = new App({ name: "Resource Guard", version: "1.0.0" }, {});
+const app = new App({ name: "Resource Guard", version: "1.1.1" }, {});
 
 let snapshot: Snapshot | null = null;
 let activeTab: TabId = "queue";
@@ -469,7 +469,7 @@ function render(): void {
           (b) => `
         <div class="banner banner-warn">
           <div class="row"><strong>Comando detenido por umbral</strong><span class="muted mono">${esc(fmtTime(b.ts))}</span></div>
-          <div class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.command)}</div>
+          <div class="mono" style="white-space:pre-wrap;word-break:break-all">${esc(b.command)}</div>
           <div class="actions-inline">
             <button class="btn btn-primary" data-blocked-enq="${esc(b.id)}">Encolar ahora</button>
             <button class="btn" data-blocked-dis="${esc(b.id)}">Descartar</button>
@@ -687,7 +687,7 @@ document.addEventListener("click", (ev) => {
 
   if (target.id === "btn-open-release") {
     const url = target.dataset.url;
-    if (url) {
+    if (url && url.startsWith("https://github.com/vcjpierre/antigravity-resource-guard/")) {
       void app.openLink({ url });
     }
     return;

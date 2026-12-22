@@ -2,6 +2,19 @@
 
 Todos los cambios relevantes de **Resource Guard** se documentan en este archivo siguiendo versionado semántico (`SemVer`).
 
+## [1.1.1] - 2026-12-22
+
+### Seguridad y fiabilidad
+
+- Validación de `PROTECTED_PROCESS_NAMES`, `language_server*` y `pid <= 4` en el backend (`process_action`).
+- Validación estricta de `release_url` (solo HTTPS en `github.com/vcjpierre/antigravity-resource-guard/`) tanto en `update_checker.py` como en `main.ts`.
+- Endurecimiento de la lista blanca de solo lectura en `hooks/pre_tool_guard.py` para impedir evasiones mediante `;`, `|`, `&`, `$(`, backticks o comentarios.
+- Validación de claves permitidas, tipos numéricos finitos y rangos en `configure`.
+- Nombres de archivo temporales únicos en `_atomic_write` y `pre_tool_guard.py` para evitar colisiones `PermissionError` en Windows.
+- Visualización completa de comandos bloqueados antes de pulsar **Encolar ahora**.
+- Sincronización de `serverInfo.version` y la versión de la app UI con `plugin.json` (`1.1.1`).
+- Pruebas de regresión ampliadas y cierre limpio de descriptores en `tests/test_resource_guard.py`.
+
 ## [1.1.0] - 2026-12-22
 
 ### Añadido

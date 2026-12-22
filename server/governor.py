@@ -7,6 +7,7 @@ import collections
 import ctypes
 import ctypes.wintypes as w
 import json
+import math
 import os
 import subprocess
 import threading
@@ -15,7 +16,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from telemetry import TH32CS_SNAPPROCESS, PROCESSENTRY32W, TelemetryCollector
+from telemetry import (
+    PROTECTED_PROCESS_NAMES,
+    TH32CS_SNAPPROCESS,
+    PROCESSENTRY32W,
+    TelemetryCollector,
+)
 
 PROCESS_SUSPEND_RESUME = 0x0800
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -127,6 +133,23 @@ class ProcessController:
                 self._kernel32.CloseHandle(h)
         return resumed > 0, "" if resumed > 0 else "No se pudo reanudar el proceso"
 
+    def get_process_name(self, target_pid: int) -> str | None:
+        snap = self._kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+        if snap == w.HANDLE(-1).value:
+            return None
+        try:
+            pe = PROCESSENTRY32W()
+            pe.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+            if self._kernel32.Process32FirstW(snap, ctypes.byref(pe)):
+                while True:
+                    if int(pe.th32ProcessID) == target_pid:
+                        return str(pe.szExeFile)
+                    if not self._kernel32.Process32NextW(snap, ctypes.byref(pe)):
+                        break
+        finally:
+            self._kernel32.CloseHandle(snap)
+        return None
+
     def terminate_tree(self, root_pid: int) -> bool:
         pids = self._get_tree_pids(root_pid)
         if not pids:
@@ -190,9 +213,16 @@ class ResourceGovernor:
         self._thread.start()
 
     def _atomic_write(self, path: Path, payload: Any) -> None:
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, path)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+        try:
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, path)
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
 
     def _load_config(self) -> dict[str, Any]:
         if self.config_path.exists():
@@ -589,15 +619,57 @@ class ResourceGovernor:
             }
 
     def configure(self, patch: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(patch, dict):
+            return self.config
+        bool_keys = (
+            "guard_enabled",
+            "auto_pause_managed",
+            "auto_pause_external",
+            "hook_gate_enabled",
+        )
+        hold_keys = ("breach_hold_seconds", "healthy_hold_seconds")
+        threshold_bounds = {
+            "cpu_max": (1.0, 100.0),
+            "cpu_healthy": (0.5, 99.0),
+            "mem_max": (1.0, 100.0),
+            "mem_healthy": (0.5, 99.0),
+            "gpu_max": (1.0, 100.0),
+            "gpu_healthy": (0.5, 99.0),
+            "temp_max": (30.0, 120.0),
+            "temp_healthy": (20.0, 115.0),
+        }
+
+        def _clamp_finite(val: Any, lo: float, hi: float, fallback: float) -> float:
+            try:
+                num = float(val)
+            except (TypeError, ValueError):
+                return fallback
+            if not math.isfinite(num):
+                return fallback
+            return max(lo, min(hi, num))
+
         with self._lock:
-            merged = _deep_merge(self.config, patch)
+            merged = json.loads(json.dumps(self.config))
+            for key in bool_keys:
+                if key in patch:
+                    merged[key] = bool(patch[key])
+            if "max_concurrent_tasks" in patch:
+                try:
+                    merged["max_concurrent_tasks"] = max(1, min(8, int(patch["max_concurrent_tasks"])))
+                except (TypeError, ValueError):
+                    pass
+            for key in hold_keys:
+                if key in patch:
+                    merged[key] = _clamp_finite(patch[key], 0.0, 60.0, float(merged[key]))
+            if isinstance(patch.get("thresholds"), dict):
+                th = merged["thresholds"]
+                for tk, (lo, hi) in threshold_bounds.items():
+                    if tk in patch["thresholds"]:
+                        th[tk] = _clamp_finite(patch["thresholds"][tk], lo, hi, float(th[tk]))
             th = merged["thresholds"]
             for metric in ("cpu", "mem", "gpu", "temp"):
                 th[f"{metric}_max"] = float(th[f"{metric}_max"])
                 th[f"{metric}_healthy"] = min(float(th[f"{metric}_healthy"]), th[f"{metric}_max"])
-            merged["max_concurrent_tasks"] = max(
-                1, min(8, int(merged.get("max_concurrent_tasks", 1)))
-            )
             self.config = merged
             self._atomic_write(self.config_path, self.config)
             self._record_event("config", "Umbrales y políticas actualizados")
@@ -712,12 +784,17 @@ class ResourceGovernor:
 
     def process_action(self, pid: int, action: str) -> dict[str, Any]:
         with self._lock:
-            if pid in self.collector.ancestor_pids:
+            if pid <= 4 or pid in self.collector.ancestor_pids:
                 return {"ok": False, "error": "Proceso del sistema/IDE protegido"}
+            live_name = self.proc_ctrl.get_process_name(pid)
+            if live_name is not None:
+                lname = live_name.lower()
+                if lname in PROTECTED_PROCESS_NAMES or lname.startswith("language_server"):
+                    return {"ok": False, "error": f"Proceso protegido: {live_name}"}
             if action == "pause":
                 ok, pids, err = self.proc_ctrl.suspend_tree(pid)
                 if ok:
-                    name = next(
+                    name = live_name or next(
                         (
                             p["name"]
                             for p in self.latest_telemetry.get("top_processes", [])
