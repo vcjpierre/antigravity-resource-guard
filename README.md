@@ -13,6 +13,13 @@ Plugin open source para **Google Antigravity** que se integra en el panel latera
 - **Protección preventiva del agente (`PreToolUse`)**: incluye un hook en [hooks.json](hooks.json) que intercepta `run_command`, `run_workflow` e `invoke_subagent` cuando el sistema supera los umbrales seguros, invitando al agente a encolar el comando con `enqueue_task` y mostrando los intentos detenidos en el panel para encolarlos con un clic.
 - **Control manual de procesos**: permite pausar y reanudar procesos externos pesados desde el panel, manteniendo protegidos los procesos críticos de Windows y de Antigravity.
 
+## Demostración visual
+
+| Monitor y cola de tareas | Procesos pesados y protección | Umbrales y margen saludable |
+| :---: | :---: | :---: |
+| ![Monitor de recursos y cola de tareas](docs/demo-monitor.png) | ![Lista de procesos pesados y protegidos](docs/demo-processes.png) | ![Configuración de umbrales y margen saludable](docs/demo-thresholds.png) |
+| Métricas en vivo con sparklines, aviso de margen ajustado y cola supervisada. | Procesos del sistema/IDE protegidos y control manual de pausa/reanudación. | Límites máximos, márgenes de recuperación con histéresis y bloqueo por hook. |
+
 ## Requisitos
 
 - **Sistema operativo**: Windows 10 / Windows 11.
