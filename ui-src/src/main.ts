@@ -323,7 +323,7 @@ function renderEventsTab(snap: Snapshot): string {
 }
 
 function ensureShell(root: HTMLElement): void {
-  if (root.querySelector(".app")) return;
+  if (root.querySelector("#scroll-body")) return;
   root.innerHTML = `
     <div class="app">
       <header class="header">
