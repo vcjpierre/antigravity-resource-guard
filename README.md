@@ -34,20 +34,18 @@ Si ya usas **Antigravity**, copia y pega este prompt en una nueva conversación 
 ```text
 Instala el plugin Resource Guard para Antigravity siguiendo estos pasos:
 1. Comprueba que `git` y `python` (3.10+) estén disponibles en el sistema.
-2. Clona el repositorio `https://github.com/<tu-usuario>/antigravity-resource-guard.git` en `$env:USERPROFILE\.gemini\config\plugins\resource-guard` (si la carpeta ya existe, haz `git pull` o pregúntame antes de sobrescribirla).
+2. Clona el repositorio `https://github.com/vcjpierre/antigravity-resource-guard.git` en `$env:USERPROFILE\.gemini\config\plugins\resource-guard` (si la carpeta ya existe, haz `git pull` o pregúntame antes de sobrescribirla).
 3. Verifica que existan `plugin.json`, `mcp_config.json`, `hooks.json` y `dist/panel.html` (si faltara `dist/panel.html`, compílalo desde `ui-src` con `npm install` y `npm run build`).
 4. Ejecuta `python tests/test_resource_guard.py` dentro del directorio del plugin para comprobar que la telemetría, la cola de tareas y el hook `PreToolUse` funcionan correctamente.
 5. Verifica en el inventario de plugins (`GetAllPlugins`) que `resource-guard` aparezca habilitado (`disabled: false`), recarga el servidor MCP `resource-guard_monitor` si el servidor de lenguaje está activo y muéstrame el enlace `[Resource Guard](customization://resource-guard)` junto con las instrucciones para abrir **Monitor de recursos** desde el botón `+` del panel lateral derecho.
 ```
-
-> Recuerda sustituir `<tu-usuario>` por el usuario u organización donde publiques el repositorio en GitHub.
 
 ## Instalación manual
 
 Clona el repositorio directamente en el directorio global de plugins de Antigravity:
 
 ```powershell
-git clone https://github.com/<tu-usuario>/antigravity-resource-guard.git "$env:USERPROFILE\.gemini\config\plugins\resource-guard"
+git clone https://github.com/vcjpierre/antigravity-resource-guard.git "$env:USERPROFILE\.gemini\config\plugins\resource-guard"
 ```
 
 > El archivo compilado `dist/panel.html` ya viene incluido en el repositorio, por lo que no necesitas ejecutar `npm install` ni compilar nada para empezar a usarlo.
@@ -58,6 +56,27 @@ Después de clonar:
 2. Verifica en **Customizations / Plugins** que **Resource Guard** aparezca habilitado.
 3. Haz clic en el botón **`+`** del panel lateral derecho y selecciona **Monitor de recursos**, o pídele al agente:
    > *"Abre el monitor de recursos en el panel derecho"*
+
+## Actualizaciones
+
+El plugin comprueba automáticamente una vez cada 24 horas si existe una nueva versión publicada en GitHub Releases (y también puedes comprobarlo manualmente desde la pestaña **Umbrales**). Cuando hay una versión nueva, el panel muestra un aviso con el enlace al release y el comando para actualizar.
+
+Para actualizar manualmente sin perder tus umbrales ni tu cola (se guardan en `${PLUGIN_DATA}`):
+
+```powershell
+git -C "$env:USERPROFILE\.gemini\config\plugins\resource-guard" pull
+```
+
+- Si solo cambió la interfaz (`dist/panel.html`), cierra y vuelve a abrir la pestaña **Monitor de recursos**.
+- Si cambió el servidor Python (`server/`), recarga el servidor MCP `resource-guard_monitor` o reinicia Antigravity.
+
+También puedes pedirle a Antigravity que lo actualice con este prompt:
+
+```text
+Actualiza mi plugin Resource Guard en `$env:USERPROFILE\.gemini\config\plugins\resource-guard` ejecutando `git pull`, verificando las pruebas con `python tests/test_resource_guard.py` y recargando el servidor MCP `resource-guard_monitor`.
+```
+
+Consulta el historial completo en [CHANGELOG.md](CHANGELOG.md).
 
 ## Uso desde el panel derecho
 

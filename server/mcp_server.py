@@ -16,6 +16,7 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 from governor import ResourceGovernor
+from update_checker import UpdateChecker
 
 APP_URI = "ui://resource-guard/panel.html"
 MIME_MCP_APP = "text/html;profile=mcp-app"
@@ -57,9 +58,15 @@ class ResourceGuardServer:
 
     def __init__(self, data_dir: Path) -> None:
         self.governor = ResourceGovernor(data_dir=data_dir)
+        self.update_checker = UpdateChecker(PLUGIN_ROOT)
         self.html_path = Path(
             os.environ.get("RESOURCE_GUARD_HTML") or (PLUGIN_ROOT / "dist" / "panel.html")
         )
+
+    def _snapshot(self) -> dict[str, Any]:
+        snap = self.governor.get_snapshot()
+        snap["update"] = self.update_checker.get_status()
+        return snap
 
     def _tool_definitions(self) -> list[dict[str, Any]]:
         return [
@@ -239,11 +246,18 @@ class ResourceGuardServer:
                 },
                 "_meta": APP_ONLY_META,
             },
+            {
+                "name": "app_check_update",
+                "title": "Comprobar actualizaciones",
+                "description": "Consulta si existe una nueva versión publicada en GitHub Releases.",
+                "inputSchema": {"type": "object", "properties": {}},
+                "_meta": APP_ONLY_META,
+            },
         ]
 
     def _call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name in ("open_monitor", "get_resource_status", "app_get_snapshot"):
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": _format_summary(snap)}],
                 "structuredContent": snap,
@@ -256,7 +270,7 @@ class ResourceGuardServer:
                 cwd=str(args.get("cwd", "")),
                 priority=str(args.get("priority", "normal")),
             )
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
                 "structuredContent": {"result": res, "snapshot": snap},
@@ -268,7 +282,7 @@ class ResourceGuardServer:
                 task_id=str(args.get("task_id", "")),
                 action=str(args.get("action", "")),
             )
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
                 "structuredContent": {"result": res, "snapshot": snap},
@@ -280,7 +294,7 @@ class ResourceGuardServer:
                 pid=int(args.get("pid", 0)),
                 action=str(args.get("action", "")),
             )
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
                 "structuredContent": {"result": res, "snapshot": snap},
@@ -289,7 +303,7 @@ class ResourceGuardServer:
 
         if name in ("configure_thresholds", "app_configure"):
             cfg = self.governor.configure(args)
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": json.dumps(cfg, ensure_ascii=False)}],
                 "structuredContent": {"config": cfg, "snapshot": snap},
@@ -297,7 +311,7 @@ class ResourceGuardServer:
 
         if name == "app_resume_all":
             res = self.governor.resume_all()
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
                 "structuredContent": {"result": res, "snapshot": snap},
@@ -308,10 +322,18 @@ class ResourceGuardServer:
                 attempt_id=str(args.get("attempt_id", "")),
                 enqueue=bool(args.get("enqueue", False)),
             )
-            snap = self.governor.get_snapshot()
+            snap = self._snapshot()
             return {
                 "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
                 "structuredContent": {"result": res, "snapshot": snap},
+            }
+
+        if name == "app_check_update":
+            upd = self.update_checker.check_async(force=True)
+            snap = self._snapshot()
+            return {
+                "content": [{"type": "text", "text": json.dumps(upd, ensure_ascii=False)}],
+                "structuredContent": {"update": upd, "snapshot": snap},
             }
 
         raise ValueError(f"Herramienta desconocida: {name}")

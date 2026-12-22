@@ -17,6 +17,16 @@ interface Thresholds {
   temp_healthy: number;
 }
 
+interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  update_available: boolean;
+  release_url: string;
+  checked_at: number | null;
+  checking: boolean;
+  error: string;
+}
+
 interface Snapshot {
   timestamp: number;
   health_state: "healthy" | "elevated" | "throttled";
@@ -41,6 +51,7 @@ interface Snapshot {
   paused_external: { pid: number; name: string; reason: string }[];
   blocked_attempts: { id: string; command: string; cwd: string; reason: string; ts: number }[];
   events: { ts: number; kind: string; message: string }[];
+  update?: UpdateInfo;
 }
 
 interface ProcessEntry {
@@ -78,6 +89,7 @@ let expandedLogs = new Set<string>();
 let inFlightPoll = false;
 let statusMessage = "";
 let draftConfig: Snapshot["config"] | null = null;
+let dismissedUpdateVersion = "";
 
 function esc(value: unknown): string {
   return String(value ?? "")
@@ -295,6 +307,16 @@ function renderThresholdsTab(snap: Snapshot): string {
           <button type="submit" class="btn btn-primary">Guardar cambios</button>
         </div>
       </div>
+
+      <div class="card">
+        <div class="row">
+          <span class="muted">Versión v${esc(snap.update?.current_version || "1.1.0")}</span>
+          <button type="button" class="btn" id="btn-check-update">
+            ${snap.update?.checking ? "Comprobando…" : "Comprobar actualizaciones"}
+          </button>
+        </div>
+        ${snap.update?.error ? `<div class="muted">${esc(snap.update.error)}</div>` : ""}
+      </div>
     </form>
   `;
 }
@@ -338,6 +360,7 @@ function ensureShell(root: HTMLElement): void {
       </header>
       <div id="scroll-body" class="scroll-body">
         <div id="status-msg"></div>
+        <div id="update-section"></div>
         <div id="metrics-section" class="metrics-grid"></div>
         <div id="banner-section"></div>
         <div id="blocked-section"></div>
@@ -409,6 +432,22 @@ function render(): void {
     document.getElementById("status-msg"),
     statusMessage ? `<div class="banner">${esc(statusMessage)}</div>` : "",
   );
+
+  const upd = snap.update;
+  const updateHtml =
+    upd && upd.update_available && dismissedUpdateVersion !== upd.latest_version
+      ? `<div class="banner banner-warn">
+          <div class="row">
+            <strong>Actualización v${esc(upd.latest_version)} disponible</strong>
+            <button class="btn" id="btn-dismiss-update">Ocultar</button>
+          </div>
+          <div class="mono muted">git -C "$env:USERPROFILE\\.gemini\\config\\plugins\\resource-guard" pull</div>
+          <div class="actions-inline">
+            <button class="btn btn-primary" id="btn-open-release" data-url="${esc(upd.release_url)}">Ver release</button>
+          </div>
+        </div>`
+      : "";
+  setHtmlIfChanged(document.getElementById("update-section"), updateHtml);
 
   setHtmlIfChanged(
     document.getElementById("metrics-section"),
@@ -631,6 +670,26 @@ document.addEventListener("click", (ev) => {
 
   if (target.id === "btn-toggle-guard" && snapshot) {
     void callAppTool("app_configure", { guard_enabled: !snapshot.config.guard_enabled });
+    return;
+  }
+
+  if (target.id === "btn-check-update") {
+    renderedTab = null;
+    void callAppTool("app_check_update", {});
+    return;
+  }
+
+  if (target.id === "btn-dismiss-update" && snapshot?.update) {
+    dismissedUpdateVersion = snapshot.update.latest_version;
+    render();
+    return;
+  }
+
+  if (target.id === "btn-open-release") {
+    const url = target.dataset.url;
+    if (url) {
+      void app.openLink({ url });
+    }
     return;
   }
 
