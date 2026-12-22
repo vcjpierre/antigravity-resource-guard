@@ -1,0 +1,16 @@
+{
+  "resource-guard-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|run_workflow|invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ./hooks/pre_tool_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

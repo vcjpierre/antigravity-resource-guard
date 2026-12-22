@@ -1,0 +1,12 @@
+{
+  "name": "resource-guard",
+  "displayName": "Resource Guard",
+  "version": "1.0.0",
+  "description": "Supervisa temperatura, CPU, GPU, memoria y tareas pesadas desde el panel lateral derecho; pausa y encola nuevas tareas hasta recuperar un margen saludable.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Abre el monitor de recursos en el panel derecho y muestra el estado actual",
+    "Encola una tarea pesada y supervisa que no supere los umbrales seguros",
+    "Ajusta los umbrales de CPU, GPU, memoria y temperatura para este equipo"
+  ]
+}
